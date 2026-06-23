@@ -1,0 +1,2399 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Cloud Metropolis - 3D Idle City Builder</title>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-magenta: #ff007f;
+            --neon-purple: #9d00ff;
+            --bg-glass: rgba(10, 15, 30, 0.65);
+            --border-glass: rgba(255, 255, 255, 0.1);
+            --font-main: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050510;
+            font-family: var(--font-main);
+            color: #ffffff;
+        }
+
+        /* Continuous Landscape Check */
+        #orientation-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 15, 0.9);
+            backdrop-filter: blur(25px);
+            z-index: 99999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            transition: opacity 0.5s ease;
+        }
+
+        .phone-icon-anim {
+            width: 80px;
+            height: 80px;
+            border: 4px solid var(--neon-cyan);
+            border-radius: 12px;
+            margin-bottom: 30px;
+            position: relative;
+            animation: rotatePhone 2s infinite ease-in-out;
+            box-shadow: 0 0 20px var(--neon-cyan);
+        }
+
+        .phone-icon-anim::before {
+            content: '';
+            position: absolute;
+            bottom: 4px;
+            left: calc(50% - 4px);
+            width: 8px;
+            height: 8px;
+            background: #ffffff;
+            border-radius: 50%;
+        }
+
+        @keyframes rotatePhone {
+            0% { transform: rotate(0deg); }
+            50% { transform: rotate(-90deg); }
+            100% { transform: rotate(0deg); }
+        }
+
+        .orientation-text {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+            max-width: 500px;
+            line-height: 1.6;
+        }
+
+        /* Main UI Container Screens */
+        .screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.6s ease-in-out;
+            background: radial-gradient(circle at center, rgba(15, 23, 42, 0.4) 0%, rgba(5, 8, 15, 0.9) 100%);
+        }
+
+        .fade-out {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Glassmorphism panel base */
+        .glass-panel {
+            background: var(--bg-glass);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glass);
+            border-radius: 16px;
+            padding: 2.5rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5), 
+                        inset 0 0 12px rgba(255, 255, 255, 0.05);
+            max-width: 550px;
+            width: 90%;
+            text-align: center;
+            position: relative;
+            animation: floatUp 1s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+        }
+
+        .glass-panel::after {
+            content: '';
+            position: absolute;
+            top: -2px; left: -2px; right: -2px; bottom: -2px;
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple), var(--neon-magenta));
+            z-index: -1;
+            border-radius: 18px;
+            opacity: 0.3;
+        }
+
+        @keyframes floatUp {
+            from { transform: translateY(30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        h1.neon-title {
+            font-size: 2.8rem;
+            font-weight: 900;
+            margin: 0 0 0.5rem 0;
+            letter-spacing: 4px;
+            background: linear-gradient(135deg, #ffffff 30%, var(--neon-cyan) 70%, #90e0ef 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(0, 243, 255, 0.25);
+        }
+
+        .subtitle {
+            font-size: 0.9rem;
+            color: #d1d5db;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 2rem;
+        }
+
+        /* Onboarding Forms */
+        .input-group {
+            position: relative;
+            margin-bottom: 1.5rem;
+            text-align: left;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(10, 15, 30, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            color: #ffffff;
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .input-group input:focus {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.3);
+        }
+
+        .input-group label {
+            position: absolute;
+            left: 16px;
+            top: -10px;
+            background: #0f172a;
+            padding: 0 6px;
+            font-size: 0.75rem;
+            color: var(--neon-cyan);
+            letter-spacing: 1px;
+            border-radius: 4px;
+        }
+
+        /* Glowing Custom Buttons */
+        .glowing-btn {
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
+            border: none;
+            color: #ffffff;
+            padding: 14px 28px;
+            font-size: 1rem;
+            font-weight: bold;
+            letter-spacing: 1.5px;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            text-transform: uppercase;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.4);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glowing-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.6), 0 0 15px rgba(157, 0, 255, 0.4);
+        }
+
+        .glowing-btn:active {
+            transform: scale(0.98);
+        }
+
+        .screen-footer {
+            margin-top: 2rem;
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 1px;
+        }
+
+        /* Narrative Story Screen */
+        #story-panel {
+            max-width: 650px;
+            line-height: 1.8;
+            font-size: 1.1rem;
+            text-align: left;
+            padding: 3rem;
+        }
+
+        .story-text-box {
+            min-height: 15vh;
+            color: rgba(255, 255, 255, 0.95);
+        }
+
+        .typewriter-cursor {
+            display: inline-block;
+            width: 8px;
+            height: 1.1rem;
+            background: var(--neon-cyan);
+            margin-left: 4px;
+            animation: blinkCursor 0.8s infinite;
+        }
+
+        @keyframes blinkCursor {
+            50% { opacity: 0; }
+        }
+
+        .skip-btn {
+            position: absolute;
+            top: 25px;
+            right: 25px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 8px 18px;
+            border-radius: 20px;
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            letter-spacing: 1px;
+            transition: background 0.3s;
+        }
+
+        .skip-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Game HUD Framework */
+        #hud-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 12px;
+            display: none; /* Displayed after storyboard skipping */
+        }
+
+        #hud-container * {
+            pointer-events: auto;
+        }
+
+        /* Top HUD Bar */
+        .top-hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+        }
+
+        .app-hamburger-btn {
+            width: 44px;
+            height: 44px;
+            background: var(--bg-glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glass);
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            padding: 12px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .hamburger-line {
+            width: 100%;
+            height: 2px;
+            background: var(--neon-cyan);
+            border-radius: 2px;
+            box-shadow: 0 0 5px var(--neon-cyan);
+        }
+
+        .hud-pills-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .hud-pill {
+            background: var(--bg-glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glass);
+            border-radius: 20px;
+            padding: 6px 16px;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .hud-pill .accent {
+            color: var(--neon-cyan);
+            font-weight: bold;
+            text-shadow: 0 0 6px rgba(0,243,255,0.4);
+        }
+
+        /* XP container custom progress */
+        .xp-pill-box {
+            display: flex;
+            flex-direction: column;
+            width: 130px;
+        }
+
+        .xp-label-span {
+            font-size: 0.65rem;
+            color: rgba(255,255,255,0.5);
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2px;
+        }
+
+        .xp-bar-outer {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .xp-bar-inner {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--neon-purple), var(--neon-magenta));
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        /* Middle side widget panel: Active Quest and Environment State */
+        .mid-hud-area {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-top: 10px;
+            width: 100%;
+        }
+
+        .quest-box {
+            background: var(--bg-glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 243, 255, 0.25);
+            border-radius: 12px;
+            padding: 10px 14px;
+            width: 260px;
+            font-size: 0.75rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .quest-box h4 {
+            margin: 0;
+            color: var(--neon-cyan);
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            letter-spacing: 0.5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .quest-desc {
+            color: rgba(255,255,255,0.85);
+            line-height: 1.3;
+        }
+
+        .quest-reward-btn {
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-purple));
+            border: none;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            font-weight: bold;
+            text-shadow: 0 0 4px rgba(0,0,0,0.3);
+            display: none; /* Becomes visible when quest completed */
+            animation: pulse-border 1.5s infinite;
+        }
+
+        @keyframes pulse-border {
+            0% { box-shadow: 0 0 0 0 rgba(0, 243, 255, 0.7); }
+            70% { box-shadow: 0 0 0 5px rgba(0, 243, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 243, 255, 0); }
+        }
+
+        .state-pills-column {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        /* Bottom Section: Build Dock */
+        .bottom-hud {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            gap: 8px;
+        }
+
+        .build-dock {
+            background: var(--bg-glass);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border-glass);
+            border-radius: 14px;
+            padding: 8px 16px;
+            width: 100%;
+            max-width: 780px;
+            display: flex;
+            justify-content: flex-start;
+            align-items: center;
+            gap: 12px;
+            overflow-x: auto;
+            white-space: nowrap;
+            scrollbar-width: none; /* hide scrolling */
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.4);
+        }
+
+        .build-dock::-webkit-scrollbar {
+            display: none;
+        }
+
+        .build-item {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 6px 12px;
+            width: 95px;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.2s ease;
+        }
+
+        .build-item:hover {
+            background: rgba(0, 243, 255, 0.08);
+            border-color: var(--neon-cyan);
+            transform: translateY(-2px);
+        }
+
+        .build-item.selected {
+            background: rgba(0, 243, 255, 0.15);
+            border: 1px solid var(--neon-cyan);
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.3);
+        }
+
+        .build-item.locked {
+            opacity: 0.35;
+            cursor: not-allowed;
+            background: rgba(10, 10, 10, 0.5);
+            border-color: transparent !important;
+        }
+
+        .build-item-icon {
+            font-size: 1.4rem;
+            margin-bottom: 2px;
+        }
+
+        .build-item-name {
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: #fff;
+            text-align: center;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            overflow: hidden;
+            width: 100%;
+        }
+
+        .build-item-cost {
+            font-size: 0.55rem;
+            color: #ffd700;
+            font-weight: bold;
+        }
+
+        /* Settings Drawer overlay */
+        #settings-drawer {
+            position: fixed;
+            top: 0;
+            left: -320px;
+            width: 300px;
+            height: 100%;
+            background: rgba(10, 15, 30, 0.9);
+            backdrop-filter: blur(20px);
+            z-index: 2000;
+            border-right: 1px solid var(--border-glass);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: left 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 5px 0 25px rgba(0,0,0,0.5);
+        }
+
+        #settings-drawer.open {
+            left: 0;
+        }
+
+        .drawer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .drawer-header h3 {
+            margin: 0;
+            font-size: 1.2rem;
+            color: var(--neon-cyan);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .close-drawer-btn {
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-size: 1.4rem;
+            cursor: pointer;
+        }
+
+        .setting-section {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .setting-row label {
+            font-size: 0.85rem;
+            color: #d1d5db;
+        }
+
+        .ui-switch {
+            width: 44px;
+            height: 22px;
+            background: rgba(255,255,255,0.15);
+            border-radius: 11px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .ui-switch.on {
+            background: var(--neon-cyan);
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.4);
+        }
+
+        .ui-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            transition: left 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .ui-switch.on::after {
+            left: 24px;
+        }
+
+        .setting-dropdown {
+            background: rgba(10,15,30,0.6);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            outline: none;
+            cursor: pointer;
+        }
+
+        /* Credits Modal */
+        #credits-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 3000;
+            background: rgba(5,5,15,0.8);
+            backdrop-filter: blur(15px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        #credits-modal.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* 3D Toast Alert */
+        .toast-system {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            background: rgba(10, 15, 30, 0.85);
+            backdrop-filter: blur(12px);
+            border-left: 3px solid var(--neon-cyan);
+            border-radius: 6px;
+            padding: 10px 18px;
+            font-size: 0.75rem;
+            color: #ffffff;
+            z-index: 5000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.4s ease;
+        }
+
+        .toast-system.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Cancel/Delete mode indicator button */
+        .cancel-btn {
+            background: var(--neon-magenta);
+            border: none;
+            color: white;
+            font-size: 0.7rem;
+            font-weight: bold;
+            border-radius: 20px;
+            padding: 6px 12px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(255,0,127,0.3);
+            display: none; /* Only show when building/deleting option is selected */
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Landscape Lock Screen -->
+    <div id="orientation-overlay">
+        <div class="phone-icon-anim"></div>
+        <div class="orientation-text" id="lock-text">
+            Mohon miringkan HP Anda ke posisi Mendatar (Landscape) untuk bermain.
+        </div>
+    </div>
+
+    <!-- Phase 1: Welcome Onboarding Screen -->
+    <div id="welcome-screen" class="screen-overlay">
+        <div class="glass-panel">
+            <h1 class="neon-title">CLOUD METROPOLIS</h1>
+            <div class="subtitle">Floating City Builder</div>
+            
+            <div class="input-group">
+                <input type="text" id="username-input" value="Raja Awan">
+                <label for="username-input" class="lang-node" data-key="lbl_username">Nama Pengguna</label>
+            </div>
+            
+            <div class="input-group">
+                <input type="text" id="cityname-input" value="Suryalaya">
+                <label for="cityname-input" class="lang-node" data-key="lbl_cityname">Nama Kota</label>
+            </div>
+
+            <button class="glowing-btn lang-node" data-key="btn_start" id="start-game-btn">Mulai Bermain</button>
+
+            <div class="screen-footer">
+                Version 1.0 | Developed by iboydev
+            </div>
+        </div>
+    </div>
+
+    <!-- Phase 2: Narrative Intro Prologue -->
+    <div id="narrative-screen" class="screen-overlay fade-out">
+        <button class="skip-btn lang-node" data-key="btn_skip" id="skip-narrative-btn">Pintas</button>
+        <div class="glass-panel" id="story-panel">
+            <h3 style="color:var(--neon-cyan); margin-top:0; letter-spacing:1.5px;" class="lang-node" data-key="prologue_title">REKONSTRUKSI PERADABAN</h3>
+            <div class="story-text-box">
+                <span id="story-animated-text"></span><span class="typewriter-cursor"></span>
+            </div>
+            <p style="font-size: 0.8rem; color: rgba(255,255,255,0.5); text-align: right; margin-bottom: 0;" class="lang-node" data-key="prologue_tap">Sentuh layar atau "Pintas" untuk melanjutkan...</p>
+        </div>
+    </div>
+
+    <!-- Settings Side Drawer Menu -->
+    <div id="settings-drawer">
+        <div>
+            <div class="drawer-header">
+                <h3 class="lang-node" data-key="settings_title">Pengaturan</h3>
+                <button class="close-drawer-btn" id="close-settings-btn">&times;</button>
+            </div>
+            <div class="setting-section">
+                <div class="setting-row">
+                    <label class="lang-node" data-key="set_lang">Bahasa</label>
+                    <select class="setting-dropdown" id="lang-select">
+                        <option value="id">Bahasa Indonesia</option>
+                        <option value="en">English</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <label class="lang-node" data-key="set_bgm">Musik Latar (BGM)</label>
+                    <div class="ui-switch on" id="toggle-bgm"></div>
+                </div>
+                <div class="setting-row">
+                    <label class="lang-node" data-key="set_sfx">Efek Suara (SFX)</label>
+                    <div class="ui-switch on" id="toggle-sfx"></div>
+                </div>
+            </div>
+        </div>
+        <div>
+            <button class="glowing-btn lang-node" data-key="btn_credits" id="credits-btn">Kredit Game</button>
+            <div style="font-size: 0.65rem; color: rgba(255,255,255,0.4); text-align: center; margin-top: 15px;">
+                Cloud Metropolis © 2026<br>Developed by iboydev
+            </div>
+        </div>
+    </div>
+
+    <!-- Credits Modal Popup -->
+    <div id="credits-modal">
+        <div class="glass-panel" style="max-width: 400px;">
+            <h3 style="color: var(--neon-cyan); margin-top: 0;">CLOUD METROPOLIS</h3>
+            <p style="font-size: 0.9rem;" class="lang-node" data-key="credits_body">Game simulator pembangunan kota melayang di atas awan, dibangun dengan keindahan artistik 3D dan dioptimalkan penuh untuk kesempurnaan performa mobile.</p>
+            <p style="font-weight: bold; color: var(--neon-magenta); font-size: 0.95rem;">Created & Programmed by iboydev © 2026</p>
+            <button class="glowing-btn" style="padding: 8px 16px; margin-top: 15px; font-size: 0.8rem;" id="close-credits-btn">OK</button>
+        </div>
+    </div>
+
+    <!-- Active Toast Alert Widget -->
+    <div class="toast-system" id="game-toast">
+        <span style="font-size: 1.2rem;" id="toast-icon">🚀</span>
+        <span id="toast-message">Game Berhasil Dimulai!</span>
+    </div>
+
+    <!-- Gameplay HUD Heads-Up Display -->
+    <div id="hud-container">
+        <!-- Top Row HUD -->
+        <div class="top-hud">
+            <div class="hud-pills-row">
+                <div class="app-hamburger-btn" id="open-settings-btn">
+                    <div class="hamburger-line"></div>
+                    <div class="hamburger-line"></div>
+                    <div class="hamburger-line"></div>
+                </div>
+                <div class="hud-pill">
+                    👑 <span id="hud-user">Raja Awan</span>
+                </div>
+                <div class="hud-pill">
+                    ☁️ <span id="hud-city" class="accent">Suryalaya</span>
+                </div>
+            </div>
+
+            <div class="hud-pills-row">
+                <div class="hud-pill">
+                    ⭐ <span class="lang-node" data-key="hud_lvl">Lvl</span>: <span id="hud-level" class="accent">1</span>
+                </div>
+                <div class="hud-pill xp-pill-box">
+                    <div class="xp-label-span"><span>XP</span><span id="hud-xp-text">0 / 100</span></div>
+                    <div class="xp-bar-outer">
+                        <div class="xp-bar-inner" id="hud-xp-bar"></div>
+                    </div>
+                </div>
+                <div class="hud-pill">
+                    🪙 <span id="hud-gold" class="accent">250</span>
+                </div>
+                <div class="hud-pill">
+                    ⚡ <span id="hud-energy" class="accent">150</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Middle Side Hud -->
+        <div class="mid-hud-area">
+            <!-- Active Mission/Quest Screen -->
+            <div class="quest-box">
+                <h4>
+                    <span class="lang-node" data-key="quest_title">Misi Aktif</span>
+                    <button class="quest-reward-btn" id="claim-reward-btn">Klaim</button>
+                </h4>
+                <div class="quest-desc" id="quest-desc-text">
+                    Selamat datang! Bangun 1 Rumah Warga di dekat Balai Desa untuk memulai.
+                </div>
+            </div>
+
+            <!-- Meteorological and Clock Info -->
+            <div class="state-pills-column">
+                <div class="hud-pill">
+                    🌡️ <span id="hud-weather" class="accent">Cerah</span>
+                </div>
+                <div class="hud-pill">
+                    🕒 <span id="hud-time" class="accent">Siang</span>
+                </div>
+                <button class="cancel-btn" id="cancel-placement-btn">Batal Bangun</button>
+            </div>
+        </div>
+
+        <!-- Bottom Slider Build Dock -->
+        <div class="bottom-hud">
+            <div class="build-dock" id="build-dock-scroller">
+                <!-- Dynamically populated or explicitly mapped in JS based on specifications -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 3D Render Canvas Container (Three.js targets body directly) -->
+
+    <script>
+        // --- TRANSLATION DATA ---
+        const TRANSLATIONS = {
+            id: {
+                lbl_username: "Nama Pengguna",
+                lbl_cityname: "Nama Kota",
+                btn_start: "Mulai Bermain",
+                btn_skip: "Pintas",
+                prologue_title: "REKONSTRUKSI PERADABAN",
+                prologue_tap: "Sentuh layar atau 'Pintas' untuk melanjutkan...",
+                settings_title: "Pengaturan",
+                set_lang: "Bahasa",
+                set_bgm: "Musik Latar (BGM)",
+                set_sfx: "Efek Suara (SFX)",
+                btn_credits: "Kredit Game",
+                credits_body: "Game simulator pembangunan kota melayang di atas awan, dibangun dengan keindahan artistik 3D dan dioptimalkan penuh untuk kesempurnaan performa mobile.",
+                hud_lvl: "Lvl",
+                quest_title: "Misi Aktif",
+                weather_sunny: "Cerah",
+                weather_rainy: "Hujan",
+                weather_stormy: "Badai Petir",
+                time_day: "Siang",
+                time_sunset: "Senja",
+                time_night: "Malam",
+                err_empty: "Nama dan nama kota tidak boleh kosong!",
+                txt_cancel: "Batal Bangun",
+                toast_unlocked: "Bangunan baru terbuka!",
+                toast_quest: "Misi selesai! Silakan klaim hadiah.",
+                story_lines: [
+                    "Permukaan bumi hancur akibat malapetaka besar...",
+                    "Peradaban manusia yang tersisa terpaksa mengungsi ke angkasa...",
+                    "Menggunakan teknologi pulau terapung magnetik terbaru...",
+                    "Anda terpilih sebagai Wali Kota Agung untuk merancang 'Cloud Metropolis'.",
+                    "Arahkan pekerja Anda, kumpulkan daya awan, dan binalah kota yang paling agung!"
+                ]
+            },
+            en: {
+                lbl_username: "Username",
+                lbl_cityname: "City Name",
+                btn_start: "Start Game",
+                btn_skip: "Skip",
+                prologue_title: "REBUILDING CIVILIZATION",
+                prologue_tap: "Tap screen or 'Skip' to continue...",
+                settings_title: "Settings",
+                set_lang: "Language",
+                set_bgm: "BGM Volume",
+                set_sfx: "SFX Sound Effects",
+                btn_credits: "Game Credits",
+                credits_body: "A gorgeous 3D floating island city-builder simulator optimized for mobile browsers with pristine, zero-compromise performance.",
+                hud_lvl: "Lvl",
+                quest_title: "Active Quest",
+                weather_sunny: "Sunny",
+                weather_rainy: "Rainy",
+                weather_stormy: "Thunderstorm",
+                time_day: "Day",
+                time_sunset: "Sunset",
+                time_night: "Night",
+                err_empty: "Username and City name cannot be empty!",
+                txt_cancel: "Cancel Build",
+                toast_unlocked: "New building unlocked!",
+                toast_quest: "Quest completed! Please claim reward.",
+                story_lines: [
+                    "The Earth's surface was rendered completely uninhabitable...",
+                    "The last remnants of human society fled towards the horizon...",
+                    "Using revolutionary floating magnetic island arrays...",
+                    "You have been chosen as the Grand Mayor to lead the 'Cloud Metropolis' project.",
+                    "Direct your workers, harness critical atmospheric clouds, and build an eternal sky colony!"
+                ]
+            }
+        };
+
+        // --- GAME CORE CONFIG & STATE ---
+        const GAME_STATE = {
+            lang: 'id',
+            username: 'Raja Awan',
+            cityName: 'Suryalaya',
+            bgmOn: true,
+            sfxOn: true,
+            level: 1,
+            xp: 0,
+            xpNeeded: 100,
+            gold: 300,
+            energy: 150,
+            weather: 'Cerah', // Cerah, Hujan, Badai Petir
+            timeOfDay: 'Siang', // Siang, Senja, Malam
+            activeQuestId: 1,
+            selectedBuildingId: null,
+            structures: [],   // Built structures
+            blueprints: [],   // Under construction structures
+            workers: [],      // Active workers pathing around
+            timeCounter: 0,   // Game cycle timer
+            constructionSpeedFactor: 1.0,
+            questClaimable: false
+        };
+
+        // Building Specs based on phase requirements (1-20 Progression)
+        const BUILDING_CATALOG = [
+            { id: 'town_hall', enName: 'Town Hall', idName: 'Balai Desa', level: 1, cost: 0, energy: 0, icon: '🏛️', color: 0x00f3ff, size: 2.5 },
+            { id: 'citizen_house', enName: 'Citizen House', idName: 'Rumah Warga', level: 2, cost: 80, energy: 10, icon: '🏠', color: 0x00ff7f, size: 1.2 },
+            { id: 'cloud_way', enName: 'Cloud Skyway', idName: 'Jalan Awan', level: 3, cost: 30, energy: 5, icon: '🛣️', color: 0xcccccc, size: 0.8 },
+            { id: 'windmill', enName: 'Sky Windmill', idName: 'Kincir Angin', level: 4, cost: 120, energy: -25, icon: '💨', color: 0xffa500, size: 1.6 },
+            { id: 'sky_market', enName: 'Sky Market', idName: 'Pasar Langit', level: 6, cost: 250, energy: 15, icon: '🛒', color: 0xff00ff, size: 1.8 },
+            { id: 'air_dock', enName: 'Airship Dock', idName: 'Dermaga Kapal Terbang', level: 10, cost: 450, energy: 20, icon: '🚢', color: 0x9d00ff, size: 2.2 },
+            { id: 'power_factory', enName: 'Cloud Power Plant', idName: 'Pabrik Energi Awan', level: 15, cost: 700, energy: -80, icon: '🏭', color: 0xff0055, size: 2.0 },
+            { id: 'lightning_tower', enName: 'Lightning Transmitter', idName: 'Menara Pemancar Petir', level: 16, cost: 1000, energy: -120, icon: '⚡', color: 0x00d2ff, size: 1.5 },
+            { id: 'crystal_dome', enName: 'Crystal Dome', idName: 'Kubah Kristal', level: 18, cost: 1500, energy: 50, icon: '🔮', color: 0x90e0ef, size: 2.4 },
+            { id: 'eternal_monument', enName: 'Eternal Cloud Monument', idName: 'Monumen Abadi Kota Awan', level: 20, cost: 3000, energy: 100, icon: '✨', color: 0xffff00, size: 3.2 }
+        ];
+
+        // Mapped Storylines/Quests
+        const QUEST_CATALOG = {
+            1: { id: "build_house", idDesc: "Bangun 1 Rumah Warga di dekat Balai Desa.", enDesc: "Build 1 Citizen House near the Town Hall.", targetType: 'citizen_house', count: 1, goldReward: 100, xpReward: 50 },
+            2: { id: "build_way", idDesc: "Bangun Jalan Awan sepanjang 2 petak untuk menghubungkan kota.", enDesc: "Build 2 Skyways to establish cloud pathways.", targetType: 'cloud_way', count: 2, goldReward: 80, xpReward: 60 },
+            3: { id: "build_windmill", idDesc: "Bangun Kincir Angin untuk menyuplai daya mandiri.", enDesc: "Build a Sky Windmill to generate alternative power.", targetType: 'windmill', count: 1, goldReward: 150, xpReward: 100 },
+            4: { id: "reach_level_6", idDesc: "Kumpulkan poin XP untuk meningkatkan level kota menjadi Level 6.", enDesc: "Reach overall City Level 6 to unlock Phase 2.", targetType: 'level', count: 6, goldReward: 200, xpReward: 150 },
+            5: { id: "build_market", idDesc: "Bangun Pasar Langit untuk membuka rute ekonomi makro.", enDesc: "Build a Sky Market to unlock macro trade routes.", targetType: 'sky_market', count: 1, goldReward: 300, xpReward: 200 },
+            6: { id: "build_dock", idDesc: "Bagun Dermaga Kapal Terbang di pinggiran metropolis.", enDesc: "Construct an Airship Dock at the edge of the floating island.", targetType: 'air_dock', count: 1, goldReward: 500, xpReward: 300 },
+            7: { id: "reach_level_16", idDesc: "Tingkatkan Cloud Metropolis menuju Level 16.", enDesc: "Advance your Cloud Metropolis to Level 16.", targetType: 'level', count: 16, goldReward: 800, xpReward: 500 },
+            8: { id: "build_monument", idDesc: "BANGUNAN PENUTUP: Dirikan Monumen Abadi Kota Awan untuk menyelesaikan permainan!", enDesc: "FINAL MISSION: Construct the Eternal Cloud Monument to complete the game!", targetType: 'eternal_monument', count: 1, goldReward: 1000, xpReward: 1000 }
+        };
+
+        // --- AUDIO SYSTEM (Web Audio API Procedural Instrument Synth) ---
+        class SkyAudioManager {
+            constructor() {
+                this.ctx = null;
+                this.bgmOsc = null;
+                this.bgmLfo = null;
+                this.gainNode = null;
+                this.playingBgm = false;
+            }
+
+            init() {
+                if (this.ctx) return;
+                try {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                } catch(e) {
+                    console.log("Web Audio API not supported", e);
+                }
+            }
+
+            playBGM() {
+                if (!GAME_STATE.bgmOn) return;
+                this.init();
+                if (!this.ctx || this.playingBgm) return;
+
+                // Create ambient sky drone pad
+                this.gainNode = this.ctx.createGain();
+                this.gainNode.gain.setValueAtTime(0.04, this.ctx.currentTime); // keep soft
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(450, this.ctx.currentTime);
+
+                // LFO for modulation
+                this.bgmLfo = this.ctx.createOscillator();
+                this.bgmLfo.type = 'sine';
+                this.bgmLfo.frequency.setValueAtTime(0.15, this.ctx.currentTime);
+                const lfoGain = this.ctx.createGain();
+                lfoGain.gain.setValueAtTime(120, this.ctx.currentTime);
+
+                this.bgmLfo.connect(lfoGain);
+                lfoGain.connect(filter.frequency);
+
+                // Main pad oscillator
+                this.bgmOsc = this.ctx.createOscillator();
+                this.bgmOsc.type = 'sawtooth';
+                this.bgmOsc.frequency.setValueAtTime(110, this.ctx.currentTime); // deep baritone sky note
+
+                this.bgmOsc.connect(filter);
+                filter.connect(this.gainNode);
+                this.gainNode.connect(this.ctx.destination);
+
+                this.bgmOsc.start();
+                this.bgmLfo.start();
+                this.playingBgm = true;
+
+                // Start arpeggio timer
+                this.chordTimer = setInterval(() => {
+                    this.triggerCelestialChime();
+                }, 4000);
+            }
+
+            stopBGM() {
+                if (this.bgmOsc) {
+                    try { this.bgmOsc.stop(); } catch(e){}
+                    this.bgmOsc = null;
+                }
+                if (this.bgmLfo) {
+                    try { this.bgmLfo.stop(); } catch(e){}
+                    this.bgmLfo = null;
+                }
+                if (this.chordTimer) {
+                    clearInterval(this.chordTimer);
+                }
+                this.playingBgm = false;
+            }
+
+            triggerCelestialChime() {
+                if (!GAME_STATE.bgmOn || !this.ctx) return;
+                const notes = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25]; // Pentatonic space scale
+                const randomNote = notes[Math.floor(Math.random() * notes.length)];
+                
+                const osc = this.ctx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(randomNote, this.ctx.currentTime);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.03, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 3.0);
+
+                const delay = this.ctx.createDelay();
+                delay.delayTime.setValueAtTime(0.35, this.ctx.currentTime);
+                const feedback = this.ctx.createGain();
+                feedback.gain.setValueAtTime(0.3, this.ctx.currentTime);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                // delay feedback loop
+                gain.connect(delay);
+                delay.connect(feedback);
+                feedback.connect(delay);
+                delay.connect(this.ctx.destination);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + 3.2);
+            }
+
+            playSFX(type) {
+                if (!GAME_STATE.sfxOn) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(300, this.ctx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.1);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.1);
+                } else if (type === 'build') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(450, this.ctx.currentTime + 0.3);
+                    gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.3);
+                } else if (type === 'complete') {
+                    // Success chime
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, this.ctx.currentTime);
+                    osc.frequency.setValueAtTime(554.37, this.ctx.currentTime + 0.1);
+                    osc.frequency.setValueAtTime(659.25, this.ctx.currentTime + 0.2);
+                    osc.frequency.setValueAtTime(880.00, this.ctx.currentTime + 0.3);
+                    gain.gain.setValueAtTime(0.07, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.6);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.61);
+                } else if (type === 'thunder') {
+                    // Noise storm crash
+                    const bufferSize = this.ctx.sampleRate * 1.5;
+                    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = Math.random() * 2 - 1;
+                    }
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = buffer;
+
+                    const bqp = this.ctx.createBiquadFilter();
+                    bqp.type = 'lowpass';
+                    bqp.frequency.setValueAtTime(180, this.ctx.currentTime);
+
+                    const noiseGain = this.ctx.createGain();
+                    noiseGain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                    noiseGain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 1.5);
+
+                    noise.connect(bqp);
+                    bqp.connect(noiseGain);
+                    noiseGain.connect(this.ctx.destination);
+                    noise.start();
+                }
+            }
+        }
+
+        const AudioHandler = new SkyAudioManager();
+
+        // --- NARRATIVE CONTROLLER & ORIENTATION SYSTEM ---
+        function handleOrientation() {
+            const overlay = document.getElementById('orientation-overlay');
+            // If screen height is greater than width, lock interface (Portrait)
+            if (window.innerHeight > window.innerWidth) {
+                overlay.style.display = 'flex';
+                overlay.style.opacity = '1';
+            } else {
+                overlay.style.opacity = '0';
+                setTimeout(() => {
+                    if (window.innerHeight < window.innerWidth) {
+                        overlay.style.display = 'none';
+                    }
+                }, 500);
+            }
+        }
+
+        window.addEventListener('resize', handleOrientation);
+        window.addEventListener('load', () => {
+            handleOrientation();
+            updateAppLanguage();
+            setupWelcomeLogic();
+            setupUIWiring();
+        });
+
+        // Language toggle mechanism
+        function updateAppLanguage() {
+            const strings = TRANSLATIONS[GAME_STATE.lang];
+            document.querySelectorAll('.lang-node').forEach(node => {
+                const key = node.getAttribute('data-key');
+                if (strings[key]) {
+                    if (node.tagName === 'LABEL') {
+                        node.innerHTML = strings[key];
+                    } else if (node.tagName === 'BUTTON' || node.tagName === 'H3' || node.tagName === 'SPAN' || node.tagName === 'DIV') {
+                        node.textContent = strings[key];
+                    }
+                }
+            });
+            // Update other placeholders
+            document.getElementById('username-input').placeholder = strings.lbl_username;
+            document.getElementById('cityname-input').placeholder = strings.lbl_cityname;
+            document.getElementById('cancel-placement-btn').textContent = strings.txt_cancel;
+            document.getElementById('lock-text').textContent = GAME_STATE.lang === 'id' ? 
+                "Mohon miringkan HP Anda ke posisi Mendatar (Landscape) untuk bermain." : 
+                "Please rotate your device to landscape mode to play.";
+            
+            // Re-render building lists
+            populateBuildDock();
+            updateHUD();
+            updateQuestBox();
+        }
+
+        // Welcome Interface Validation and Setup
+        function setupWelcomeLogic() {
+            const startBtn = document.getElementById('start-game-btn');
+            startBtn.addEventListener('click', () => {
+                AudioHandler.playSFX('click');
+                const pName = document.getElementById('username-input').value.trim();
+                const cName = document.getElementById('cityname-input').value.trim();
+
+                if (!pName || !cName) {
+                    showToast('⚠️ ' + TRANSLATIONS[GAME_STATE.lang].err_empty);
+                    return;
+                }
+
+                GAME_STATE.username = pName;
+                GAME_STATE.cityName = cName;
+
+                // Fire state sync to Android container
+                if (window.AndroidBridge && window.AndroidBridge.startGame) {
+                    window.AndroidBridge.startGame(GAME_STATE.username, GAME_STATE.cityName);
+                }
+
+                // Smooth fade out Phase 1 Screen
+                const welcome = document.getElementById('welcome-screen');
+                welcome.classList.add('fade-out');
+
+                // Try playing BGM (will require user tap gesture which happens right here)
+                AudioHandler.playBGM();
+
+                // Trigger narrative
+                setTimeout(startNarrativeIntro, 600);
+            });
+        }
+
+        // Phase 2 Typewriter Narrative
+        let currentStoryLineIndex = 0;
+        let storyAnimating = false;
+        let storyTimerId = null;
+
+        function startNarrativeIntro() {
+            const screen = document.getElementById('narrative-screen');
+            screen.classList.remove('fade-out');
+            currentStoryLineIndex = 0;
+            animateNextStoryLine();
+
+            // Screen tap progresses story
+            screen.addEventListener('click', onStoryPanelTap);
+        }
+
+        function onStoryPanelTap(e) {
+            if (e.target.id === 'skip-narrative-btn') return; // Skip handles it separately
+            if (storyAnimating) {
+                // If text is animating, finish it immediately
+                finishNextStoryLineImmediately();
+            } else {
+                currentStoryLineIndex++;
+                animateNextStoryLine();
+            }
+        }
+
+        function animateNextStoryLine() {
+            const lines = TRANSLATIONS[GAME_STATE.lang].story_lines;
+            if (currentStoryLineIndex >= lines.length) {
+                skipIntro();
+                return;
+            }
+
+            storyAnimating = true;
+            const textToAnimate = lines[currentStoryLineIndex];
+            const target = document.getElementById('story-animated-text');
+            target.textContent = "";
+            let charIndex = 0;
+
+            if (storyTimerId) clearInterval(storyTimerId);
+
+            storyTimerId = setInterval(() => {
+                target.textContent += textToAnimate.charAt(charIndex);
+                charIndex++;
+                if (charIndex >= textToAnimate.length) {
+                    clearInterval(storyTimerId);
+                    storyAnimating = false;
+                }
+            }, 35);
+        }
+
+        function finishNextStoryLineImmediately() {
+            clearInterval(storyTimerId);
+            const lines = TRANSLATIONS[GAME_STATE.lang].story_lines;
+            document.getElementById('story-animated-text').textContent = lines[currentStoryLineIndex];
+            storyAnimating = false;
+        }
+
+        function skipIntro() {
+            AudioHandler.playSFX('click');
+            if (storyTimerId) clearInterval(storyTimerId);
+            
+            const screen = document.getElementById('narrative-screen');
+            screen.classList.add('fade-out');
+
+            // Wake up HUD and start 3D engine elements
+            setTimeout(() => {
+                document.getElementById('hud-container').style.display = 'flex';
+                // Initialize 3D Engine!
+                initThreeJSEngine();
+                showToast("🔮 Welcome Grand Mayor!");
+            }, 600);
+        }
+
+        document.getElementById('skip-narrative-btn').addEventListener('click', skipIntro);
+
+        // UI Wiring & Panel Toggle Managers
+        function setupUIWiring() {
+            const openSettings = document.getElementById('open-settings-btn');
+            const closeSettings = document.getElementById('close-settings-btn');
+            const drawer = document.getElementById('settings-drawer');
+            const toggleBgm = document.getElementById('toggle-bgm');
+            const toggleSfx = document.getElementById('toggle-sfx');
+            const creditsBtn = document.getElementById('credits-btn');
+            const creditsModal = document.getElementById('credits-modal');
+            const closeCredits = document.getElementById('close-credits-btn');
+            const langSelect = document.getElementById('lang-select');
+            const claimReward = document.getElementById('claim-reward-btn');
+            const cancelPlacement = document.getElementById('cancel-placement-btn');
+
+            openSettings.addEventListener('click', () => {
+                AudioHandler.playSFX('click');
+                drawer.classList.add('open');
+            });
+
+            closeSettings.addEventListener('click', () => {
+                AudioHandler.playSFX('click');
+                drawer.classList.remove('open');
+            });
+
+            // Lang drop selection
+            langSelect.addEventListener('change', (e) => {
+                AudioHandler.playSFX('click');
+                GAME_STATE.lang = e.target.value;
+                updateAppLanguage();
+            });
+
+            // Switches logic
+            toggleBgm.addEventListener('click', () => {
+                AudioHandler.playSFX('click');
+                GAME_STATE.bgmOn = !GAME_STATE.bgmOn;
+                toggleBgm.classList.toggle('on', GAME_STATE.bgmOn);
+                if (GAME_STATE.bgmOn) {
+                    AudioHandler.playBGM();
+                } else {
+                    AudioHandler.stopBGM();
+                }
+            });
+
+            toggleSfx.addEventListener('click', () => {
+                GAME_STATE.sfxOn = !GAME_STATE.sfxOn;
+                toggleSfx.classList.toggle('on', GAME_STATE.sfxOn);
+                AudioHandler.playSFX('click');
+            });
+
+            // Credits click
+            creditsBtn.addEventListener('click', () => {
+                AudioHandler.playSFX('click');
+                creditsModal.classList.add('show');
+            });
+
+            closeCredits.addEventListener('click', () => {
+                AudioHandler.playSFX('click');
+                creditsModal.classList.remove('show');
+            });
+
+            // Claim Reward logic
+            claimReward.addEventListener('click', (e) => {
+                e.stopPropagation();
+                claimActiveQuestReward();
+            });
+
+            // Cancel builder planning
+            cancelPlacement.addEventListener('click', () => {
+                AudioHandler.playSFX('click');
+                setBuildingPlacementMode(null);
+            });
+        }
+
+        // --- SYSTEM TOAST ALERT ---
+        function showToast(msg, icon = '🚀') {
+            const toast = document.getElementById('game-toast');
+            document.getElementById('toast-icon').textContent = icon;
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // --- DYNAMIC HUD AND BUILD CARDS POPULATOR ---
+        function updateHUD() {
+            document.getElementById('hud-user').textContent = GAME_STATE.username;
+            document.getElementById('hud-city').textContent = GAME_STATE.cityName;
+            document.getElementById('hud-level').textContent = GAME_STATE.level;
+            document.getElementById('hud-xp-text').textContent = `${GAME_STATE.xp} / ${GAME_STATE.xpNeeded}`;
+            
+            const pct = Math.min(100, Math.floor((GAME_STATE.xp / GAME_STATE.xpNeeded) * 100));
+            document.getElementById('hud-xp-bar').style.width = `${pct}%`;
+
+            document.getElementById('hud-gold').textContent = GAME_STATE.gold;
+            document.getElementById('hud-energy').textContent = GAME_STATE.energy;
+
+            // Meteorological indicators translations
+            if (GAME_STATE.lang === 'id') {
+                document.getElementById('hud-weather').textContent = GAME_STATE.weather === 'Cerah' ? '🌡️ Cerah' : (GAME_STATE.weather === 'Hujan' ? '💧 Hujan' : '⚡ Badai');
+                document.getElementById('hud-time').textContent = GAME_STATE.timeOfDay === 'Siang' ? '🕒 Siang' : (GAME_STATE.timeOfDay === 'Senja' ? '🕒 Senja' : '🌙 Malam');
+            } else {
+                const weatherEng = GAME_STATE.weather === 'Cerah' ? '🌡️ Sunny' : (GAME_STATE.weather === 'Hujan' ? '💧 Rainy' : '⚡ Stormy');
+                const timeEng = GAME_STATE.timeOfDay === 'Siang' ? '🕒 Day' : (GAME_STATE.timeOfDay === 'Senja' ? '🕒 Sunset' : '🌙 Night');
+                document.getElementById('hud-weather').textContent = weatherEng;
+                document.getElementById('hud-time').textContent = timeEng;
+            }
+
+            // Fire state sync to host Android container
+            if (window.AndroidBridge && window.AndroidBridge.updateResources) {
+                const currentQuest = GAME_STATE.lang === 'id' ? 
+                    (QUEST_CATALOG[GAME_STATE.activeQuestId]?.idDesc || "Selesai") : 
+                    (QUEST_CATALOG[GAME_STATE.activeQuestId]?.enDesc || "Finished");
+                window.AndroidBridge.updateResources(GAME_STATE.level, GAME_STATE.gold, GAME_STATE.energy, currentQuest);
+            }
+        }
+
+        function populateBuildDock() {
+            const dock = document.getElementById('build-dock-scroller');
+            dock.innerHTML = "";
+
+            BUILDING_CATALOG.forEach(b => {
+                const card = document.createElement('div');
+                card.className = "build-item";
+                
+                const isLocked = GAME_STATE.level < b.level;
+                if (isLocked) {
+                    card.classList.add('locked');
+                }
+
+                if (GAME_STATE.selectedBuildingId === b.id) {
+                    card.classList.add('selected');
+                }
+
+                // Title selection based on Language
+                const name = GAME_STATE.lang === 'id' ? b.idName : b.enName;
+
+                card.innerHTML = `
+                    <div class="build-item-icon">${b.icon}</div>
+                    <div class="build-item-name">${name}</div>
+                    <div class="build-item-cost">🪙 ${b.cost}</div>
+                `;
+
+                if (!isLocked) {
+                    card.addEventListener('click', () => {
+                        AudioHandler.playSFX('click');
+                        setBuildingPlacementMode(b.id);
+                    });
+                } else {
+                    card.addEventListener('click', () => {
+                        showToast(`🔒 Unlocks at Lvl ${b.level}`, '❌');
+                    });
+                }
+
+                dock.appendChild(card);
+            });
+        }
+
+        function setBuildingPlacementMode(buildingId) {
+            GAME_STATE.selectedBuildingId = buildingId;
+            document.querySelectorAll('.build-item').forEach(el => el.classList.remove('selected'));
+            
+            const cancelBtn = document.getElementById('cancel-placement-btn');
+            
+            if (buildingId) {
+                cancelBtn.style.display = 'block';
+                // highlight selected card in dock
+                const cards = document.querySelectorAll('.build-item');
+                BUILDING_CATALOG.forEach((b, index) => {
+                    if (b.id === buildingId && cards[index]) {
+                        cards[index].classList.add('selected');
+                    }
+                });
+                showToast("📍 Tap on coordinates to construct blueprint!");
+            } else {
+                cancelBtn.style.display = 'none';
+            }
+        }
+
+        // --- QUEST ENGINE PROGRESS ---
+        function updateQuestBox() {
+            const quest = QUEST_CATALOG[GAME_STATE.activeQuestId];
+            const claimBtn = document.getElementById('claim-reward-btn');
+            
+            if (!quest) {
+                document.getElementById('quest-desc-text').textContent = GAME_STATE.lang === 'id' ? 
+                    "Semua Misi Selesai! Kota Anda sudah menjadi legenda megapolitan." : 
+                    "All Quests Complete! Your city is a legendary metropolis.";
+                claimBtn.style.display = 'none';
+                return;
+            }
+
+            const desc = GAME_STATE.lang === 'id' ? quest.idDesc : quest.enDesc;
+            document.getElementById('quest-desc-text').textContent = desc;
+
+            // Check if criteria met
+            const counts = getBuiltStructureCount(quest.targetType);
+            GAME_STATE.questClaimable = false;
+
+            if (quest.targetType === 'level') {
+                if (GAME_STATE.level >= quest.count) {
+                    GAME_STATE.questClaimable = true;
+                }
+            } else {
+                if (counts >= quest.count) {
+                    GAME_STATE.questClaimable = true;
+                }
+            }
+
+            if (GAME_STATE.questClaimable) {
+                claimBtn.style.display = 'block';
+                showToast(TRANSLATIONS[GAME_STATE.lang].toast_quest, '🎁');
+            } else {
+                claimBtn.style.display = 'none';
+            }
+        }
+
+        function getBuiltStructureCount(type) {
+            return GAME_STATE.structures.filter(s => s.spec.id === type).length;
+        }
+
+        function claimActiveQuestReward() {
+            const quest = QUEST_CATALOG[GAME_STATE.activeQuestId];
+            if (!quest || !GAME_STATE.questClaimable) return;
+
+            AudioHandler.playSFX('complete');
+            GAME_STATE.gold += quest.goldReward;
+            addXP(quest.xpReward);
+
+            showToast(`+🪙 ${quest.goldReward} | +⭐ ${quest.xpReward}`, '🏆');
+
+            // Advance quest
+            GAME_STATE.activeQuestId++;
+            GAME_STATE.questClaimable = false;
+            
+            updateHUD();
+            updateQuestBox();
+        }
+
+        function addXP(amt) {
+            GAME_STATE.xp += amt;
+            while (GAME_STATE.xp >= GAME_STATE.xpNeeded) {
+                GAME_STATE.xp -= GAME_STATE.xpNeeded;
+                GAME_STATE.level++;
+                GAME_STATE.xpNeeded = Math.floor(GAME_STATE.xpNeeded * 1.35);
+                AudioHandler.playSFX('complete');
+                showToast(`🎉 CITY LEVELED UP to ${GAME_STATE.level}!`, '🔥');
+                
+                // Trigger unlock alerts
+                BUILDING_CATALOG.forEach(b => {
+                    if (b.level === GAME_STATE.level) {
+                        setTimeout(() => {
+                            showToast(`${TRANSLATIONS[GAME_STATE.lang].toast_unlocked}: ${GAME_STATE.lang === 'id' ? b.idName : b.enName} ${b.icon}`, '🏗️');
+                        }, 1200);
+                    }
+                });
+            }
+            updateHUD();
+            populateBuildDock();
+            updateQuestBox();
+        }
+
+
+        // --- THREE.JS 3D ENGINE IMPLEMENTATION (PHASE 4 & 5) ---
+        let scene, camera, renderer;
+        let mainIslandMesh;
+        let cloudParticles = [];
+        let rainParticles, rainGeometry;
+        let ambientLight, dirLight;
+        
+        const GRID_CELL_SIZE = 2;
+        const GRID_ROWS = 7;
+        const GRID_COLS = 7;
+        const islandRadius = 8;
+        
+        let pointer = new THREE.Vector2();
+        let raycaster = new THREE.Raycaster();
+        let planeHelper;
+
+        function initThreeJSEngine() {
+            // Scene & Ambient setups
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a101f);
+            scene.fog = new THREE.FogExp2(0x0a101f, 0.02);
+
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 14, 16);
+            camera.lookAt(0, -1, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.body.appendChild(renderer.domElement);
+
+            // Responsive scale handler
+            window.addEventListener('resize', onWindowResize);
+
+            // Light sources
+            ambientLight = new THREE.AmbientLight(0xdbe9fe, 0.85); // High air ambient light
+            scene.add(ambientLight);
+
+            dirLight = new THREE.DirectionalLight(0xfffdf0, 1.25);
+            dirLight.position.set(12, 18, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 40;
+            const d = 10;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            // Generate floating island (Primary Cylinder core)
+            const cylGeo = new THREE.CylinderGeometry(islandRadius, islandRadius - 1.5, 2.5, 12);
+            // Multi-material mapping for grassy top and rocky/magnetic root sides
+            const grassMat = new THREE.MeshLambertMaterial({ color: 0x3a86ff }); // soft electric blue/green skygrass (stylized!)
+            const rockMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+            const cylinderMaterials = [
+                rockMat, // Side
+                new THREE.MeshLambertMaterial({ color: 0x22c55e }), // Top Grass
+                rockMat  // Bottom
+            ];
+            mainIslandMesh = new THREE.Mesh(cylGeo, cylinderMaterials);
+            mainIslandMesh.position.y = -1.25;
+            mainIslandMesh.receiveShadow = true;
+            scene.add(mainIslandMesh);
+
+            // Add dynamic rotating planetary rings matching the crystal cyber theme
+            const ringGeo = new THREE.RingGeometry(islandRadius + 1.2, islandRadius + 1.4, 32);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff, side: THREE.DoubleSide, opacity: 0.35, transparent: true });
+            const planetaryRing = new THREE.Mesh(ringGeo, ringMat);
+            planetaryRing.rotation.x = Math.PI / 2;
+            planetaryRing.position.y = -1.0;
+            scene.add(planetaryRing);
+            GAME_STATE.planetaryRing = planetaryRing;
+
+            // Generate cloud background and bottom particles
+            createCloudsUnderneath();
+
+            // Create weather rain structure
+            createRainSystem();
+
+            // Setup Raycaster helper plane for accurate coordinate tapping
+            const planeGeo = new THREE.PlaneGeometry(GRID_COLS * GRID_CELL_SIZE, GRID_ROWS * GRID_CELL_SIZE);
+            planeGeo.rotateX(-Math.PI / 2);
+            planeHelper = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ visible: false }));
+            planeHelper.position.y = 0;
+            scene.add(planeHelper);
+
+            // Build TOWN HALL automatically at center (Level 1 core)
+            instantiateTownHallCenter();
+
+            // Populate build options initially
+            populateBuildDock();
+            updateHUD();
+
+            // Handle touch interactions for coordinate placement
+            window.addEventListener('touchstart', onTouchTapCoordinates, { passive: true });
+            window.addEventListener('mousedown', onMouseTapCoordinates);
+
+            // Start Animation Tick Loop
+            animate();
+        }
+
+        function createCloudsUnderneath() {
+            const cloudGeo = new THREE.DodecahedronGeometry(2, 0);
+            const cloudMat = new THREE.MeshLambertMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.82
+            });
+
+            // Spawn floating clouds around underneath
+            for (let i = 0; i < 20; i++) {
+                const mesh = new THREE.Mesh(cloudGeo, cloudMat);
+                // Distribute on circular ring
+                const angle = Math.random() * Math.PI * 2;
+                const r = islandRadius * (1.2 + Math.random() * 1.5);
+                mesh.position.set(Math.cos(angle) * r, -4.0 + (Math.random() * 2), Math.sin(angle) * r);
+                mesh.scale.set(Math.random() * 1.2 + 0.6, Math.random() * 0.5 + 0.5, Math.random() * 1.2 + 0.6);
+                mesh.castShadow = true;
+                scene.add(mesh);
+                cloudParticles.push(mesh);
+            }
+        }
+
+        function createRainSystem() {
+            const particleCount = 200;
+            rainGeometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            
+            for (let i = 0; i < particleCount * 3; i += 3) {
+                positions[i] = (Math.random() - 0.5) * 30;     // X
+                positions[i + 1] = Math.random() * 25 + 2;      // Y
+                positions[i + 2] = (Math.random() - 0.5) * 30; // Z
+            }
+
+            rainGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            
+            // Draw beautiful thin blue point particles
+            const rainMat = new THREE.PointsMaterial({
+                color: 0x00f3ff,
+                size: 0.12,
+                transparent: true,
+                opacity: 0.0 // Initially invisible (Sunny weather)
+            });
+
+            rainParticles = new THREE.Points(rainGeometry, rainMat);
+            scene.add(rainParticles);
+        }
+
+        // Town Hall spawns automatically at center grid coord (0, 0)
+        function instantiateTownHallCenter() {
+            const th = BUILDING_CATALOG[0]; // Town hall specs
+            const centerMesh = createLowPolyBuildingMesh(th);
+            centerMesh.position.set(0, 0, 0);
+            scene.add(centerMesh);
+
+            GAME_STATE.structures.push({
+                spec: th,
+                mesh: centerMesh,
+                gridX: 0,
+                gridZ: 0
+            });
+            
+            // Re-render
+            updateQuestBox();
+        }
+
+        // Builds 3D structure styles procedurally using Three.js primitives for top mobile performance and neon aesthetics
+        function createLowPolyBuildingMesh(spec, isBlueprint = false) {
+            const group = new THREE.Group();
+
+            // Base platform
+            const baseGeo = new THREE.BoxGeometry(GRID_CELL_SIZE * 0.9, 0.15, GRID_CELL_SIZE * 0.9);
+            const baseMat = new THREE.MeshLambertMaterial({
+                color: isBlueprint ? 0xffea00 : 0x1e293b,
+                transparent: isBlueprint,
+                opacity: isBlueprint ? 0.4 : 1.0
+            });
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            baseMesh.position.y = 0.075;
+            baseMesh.receiveShadow = true;
+            group.add(baseMesh);
+
+            const colorTheme = isBlueprint ? 0xffea00 : spec.color;
+            const bodyMat = new THREE.MeshLambertMaterial({
+                color: colorTheme,
+                transparent: isBlueprint,
+                opacity: isBlueprint ? 0.4 : 1.0
+            });
+
+            // Night emissivity simulation mesh colors
+            if (!isBlueprint && GAME_STATE.timeOfDay === 'Malam') {
+                bodyMat.emissive = new THREE.Color(colorTheme);
+                bodyMat.emissiveIntensity = 0.25;
+            }
+
+            if (spec.id === 'town_hall') {
+                // Classic colonnade temple structure
+                const columns = 4;
+                for (let i = 0; i < columns; i++) {
+                    const colGeo = new THREE.CylinderGeometry(0.1, 0.1, spec.size * 0.6, 6);
+                    const colMesh = new THREE.Mesh(colGeo, bodyMat);
+                    const angle = (i / columns) * Math.PI * 2 + (Math.PI / 4);
+                    colMesh.position.set(Math.cos(angle) * 0.6, spec.size * 0.3 + 0.15, Math.sin(angle) * 0.6);
+                    group.add(colMesh);
+                }
+                const roofGeo = new THREE.ConeGeometry(1.2, 0.8, 4);
+                roofGeo.rotateY(Math.PI / 4);
+                const roofMat = new THREE.MeshLambertMaterial({ color: 0xff0055 });
+                const roofMesh = new THREE.Mesh(roofGeo, roofMat);
+                roofMesh.position.y = spec.size * 0.6 + 0.4 + 0.15;
+                group.add(roofMesh);
+
+            } else if (spec.id === 'citizen_house') {
+                const wallGeo = new THREE.BoxGeometry(0.9, 0.8, 0.9);
+                const wallMesh = new THREE.Mesh(wallGeo, bodyMat);
+                wallMesh.position.y = 0.4 + 0.15;
+                group.add(wallMesh);
+
+                const roofGeo = new THREE.ConeGeometry(0.8, 0.5, 4);
+                roofGeo.rotateY(Math.PI / 4);
+                const roofMat = new THREE.MeshLambertMaterial({ color: 0x9d00ff });
+                const roofMesh = new THREE.Mesh(roofGeo, roofMat);
+                roofMesh.position.y = 0.8 + 0.25 + 0.15;
+                group.add(roofMesh);
+
+            } else if (spec.id === 'cloud_way') {
+                // Cloudway represents a flat neon landing bridge
+                const roadGeo = new THREE.BoxGeometry(GRID_CELL_SIZE * 0.85, 0.04, GRID_CELL_SIZE * 0.4);
+                const roadMat = new THREE.MeshBasicMaterial({ color: 0xcccfff });
+                const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+                roadMesh.position.y = 0.17;
+                group.add(roadMesh);
+
+                // side rails
+                const rail1 = new THREE.Mesh(new THREE.BoxGeometry(GRID_CELL_SIZE * 0.85, 0.1, 0.05), new THREE.MeshBasicMaterial({ color: 0x00f3ff }));
+                rail1.position.set(0, 0.22, 0.2);
+                group.add(rail1);
+                const rail2 = rail1.clone();
+                rail2.position.z = -0.2;
+                group.add(rail2);
+
+            } else if (spec.id === 'windmill') {
+                const poleGeo = new THREE.CylinderGeometry(0.12, 0.2, spec.size, 8);
+                const poleMesh = new THREE.Mesh(poleGeo, bodyMat);
+                poleMesh.position.y = spec.size/2 + 0.15;
+                group.add(poleMesh);
+
+                const spinner = new THREE.Group();
+                spinner.position.set(0, spec.size + 0.15, 0.2);
+                
+                // fan blades
+                const bladeGeo = new THREE.BoxGeometry(0.06, spec.size * 0.6, 0.1);
+                const bladeMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+                for(let b=0; b<3; b++) {
+                    const blade = new THREE.Mesh(bladeGeo, bladeMat);
+                    blade.rotation.z = (b / 3) * Math.PI * 2;
+                    blade.position.y = Math.sin(blade.rotation.z) * (spec.size * 0.3);
+                    blade.position.x = Math.cos(blade.rotation.z) * (spec.size * 0.3);
+                    spinner.add(blade);
+                }
+                group.add(spinner);
+                group.userData = { spinner: spinner }; // animate spin
+
+            } else if (spec.id === 'sky_market') {
+                // Large styled tent
+                const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, spec.size * 0.7, 4);
+                for(let p=0; p<4; p++) {
+                    const pole = new THREE.Mesh(poleGeo, bodyMat);
+                    const px = (p % 2 === 0 ? 0.6 : -0.6);
+                    const pz = (p < 2 ? 0.6 : -0.6);
+                    pole.position.set(px, spec.size*0.35 + 0.15, pz);
+                    group.add(pole);
+                }
+                const tentGeo = new THREE.CylinderGeometry(0.1, 1.4, 0.6, 12);
+                const tentMat = new THREE.MeshLambertMaterial({ color: 0xff00ff });
+                const tentMesh = new THREE.Mesh(tentGeo, tentMat);
+                tentMesh.position.y = spec.size*0.7 + 0.3 + 0.15;
+                group.add(tentMesh);
+
+            } else if (spec.id === 'air_dock') {
+                // Massive tower matching airships
+                const twGeo = new THREE.BoxGeometry(0.8, spec.size * 0.7, 0.8);
+                const twMesh = new THREE.Mesh(twGeo, bodyMat);
+                twMesh.position.y = (spec.size * 0.7)/2 + 0.15;
+                group.add(twMesh);
+
+                const dockPlatGeo = new THREE.BoxGeometry(2.0, 0.1, 0.8);
+                const dockPlat = new THREE.Mesh(dockPlatGeo, new THREE.MeshLambertMaterial({ color: 0x9d00ff }));
+                dockPlat.position.set(0.6, spec.size * 0.7 + 0.1, 0);
+                group.add(dockPlat);
+
+                // micro drone ship representing traffic
+                const shipGeo = new THREE.ConeGeometry(0.3, 0.9, 4);
+                shipGeo.rotateZ(Math.PI/2);
+                const ship = new THREE.Mesh(shipGeo, new THREE.MeshBasicMaterial({ color: 0x00f3ff }));
+                ship.position.set(1.5, spec.size*0.7 + 0.4, 0.4);
+                group.add(ship);
+
+            } else if (spec.id === 'power_factory') {
+                const f1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, spec.size * 0.6, 0.8), bodyMat);
+                f1.position.set(-0.3, (spec.size * 0.6)/2 + 0.15, -0.3);
+                group.add(f1);
+
+                const f2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, spec.size * 0.45, 0.6), bodyMat);
+                f2.position.set(0.3, (spec.size * 0.45)/2 + 0.15, 0.3);
+                group.add(f2);
+
+                const smokestack = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, spec.size * 0.9, 8), new THREE.MeshLambertMaterial({ color: 0x111111 }));
+                smokestack.position.set(0.2, (spec.size * 0.9)/2 + 0.15, -0.2);
+                group.add(smokestack);
+
+            } else if (spec.id === 'lightning_tower') {
+                // Tall lightning receiver tesla post
+                const towerGeo = new THREE.CylinderGeometry(0.05, 0.25, spec.size * 0.8, 4);
+                const tw = new THREE.Mesh(towerGeo, bodyMat);
+                tw.position.y = (spec.size*0.8)/2 + 0.15;
+                group.add(tw);
+
+                const teslaOrb = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 12), new THREE.MeshBasicMaterial({ color: 0x00f3ff }));
+                teslaOrb.position.y = spec.size * 0.8 + 0.2 + 0.15;
+                group.add(teslaOrb);
+
+            } else if (spec.id === 'crystal_dome') {
+                // Glass styled futuristic geodesic sphere
+                const dMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({
+                    color: 0x90e0ef,
+                    transparent: true,
+                    opacity: 0.6,
+                    roughness: 0.1,
+                    metalness: 0.2,
+                    transmission: 0.8,
+                    ior: 1.5
+                }));
+                dMesh.position.y = 0.15;
+                group.add(dMesh);
+
+                const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), new THREE.MeshBasicMaterial({ color: 0xff007f }));
+                crystal.position.y = 0.5;
+                group.add(crystal);
+                group.userData = { crystal: crystal };
+
+            } else if (spec.id === 'eternal_monument') {
+                // Grand sky monolith columns
+                const mGeo = new THREE.BoxGeometry(0.3, spec.size, 0.3);
+                const m1 = new THREE.Mesh(mGeo, bodyMat);
+                m1.position.set(-0.6, spec.size/2 + 0.15, -0.6);
+                group.add(m1);
+
+                const m2 = m1.clone();
+                m2.position.set(0.6, spec.size/2 + 0.15, -0.6);
+                group.add(m2);
+
+                const m3 = m1.clone();
+                m3.position.set(0.6, spec.size/2 + 0.15, 0.6);
+                group.add(m3);
+
+                const m4 = m1.clone();
+                m4.position.set(-0.6, spec.size/2 + 0.15, 0.6);
+                group.add(m4);
+
+                const floatPrism = new THREE.Mesh(new THREE.OctahedronGeometry(0.8, 0), new THREE.MeshLambertMaterial({ color: 0xffff00 }));
+                floatPrism.position.y = spec.size - 0.2;
+                group.add(floatPrism);
+                group.userData = { prism: floatPrism };
+            }
+
+            return group;
+        }
+
+        // --- GRID / USER PLACEMENT CLICKING ---
+        function onTouchTapCoordinates(e) {
+            const touch = e.touches[0];
+            processPointerTap(touch.clientX, touch.clientY);
+        }
+
+        function onMouseTapCoordinates(e) {
+            // Filter drawer interactions
+            if (document.getElementById('settings-drawer').classList.contains('open')) return;
+            processPointerTap(e.clientX, e.clientY);
+        }
+
+        function processPointerTap(screenX, screenY) {
+            if (!GAME_STATE.selectedBuildingId) return;
+
+            // Map standard screens to normalized coords
+            pointer.x = (screenX / window.innerWidth) * 2 - 1;
+            pointer.y = -(screenY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(pointer, camera);
+            const intersects = raycaster.intersectObject(planeHelper);
+
+            if (intersects.length > 0) {
+                const point = intersects[0].point;
+                // Snap to nearest coordinate grid cell center
+                const gridX = Math.round(point.x / GRID_CELL_SIZE);
+                const gridZ = Math.round(point.z / GRID_CELL_SIZE);
+
+                // Ensure it is on the island (distance check)
+                const distToCenter = Math.sqrt(point.x * point.x + point.z * point.z);
+                if (distToCenter > (islandRadius - 0.5)) {
+                    showToast("❌ Island boundaries exceeded!", '🚫');
+                    return;
+                }
+
+                // Verify and spawn blueprint!
+                initiateConstructionProgressAt(gridX, gridZ);
+            }
+        }
+
+        function initiateConstructionProgressAt(gridX, gridZ) {
+            // Verify structural overlap
+            const occupied = GAME_STATE.structures.some(s => s.gridX === gridX && s.gridZ === gridZ) ||
+                             GAME_STATE.blueprints.some(b => b.gridX === gridX && b.gridZ === gridZ);
+
+            if (occupied) {
+                showToast("❌ Space already occupied!", '🚫');
+                return;
+            }
+
+            const spec = BUILDING_CATALOG.find(b => b.id === GAME_STATE.selectedBuildingId);
+            if (!spec) return;
+
+            // Cost verify check
+            if (GAME_STATE.gold < spec.cost) {
+                showToast("❌ Insufficient Gold!", '🪙');
+                return;
+            }
+            if (GAME_STATE.energy < spec.energy && spec.energy > 0) {
+                showToast("❌ Insufficient Energy!", '⚡');
+                return;
+            }
+
+            // Charge costs
+            GAME_STATE.gold -= spec.cost;
+            GAME_STATE.energy += spec.energy; // Add or deduct energy depending on spec (some power plants generate!)
+            
+            // Build yellow semi-transparent blueprint mesh
+            const bpMesh = createLowPolyBuildingMesh(spec, true);
+            bpMesh.position.set(gridX * GRID_CELL_SIZE, 0, gridZ * GRID_CELL_SIZE);
+            scene.add(bpMesh);
+
+            AudioHandler.playSFX('build');
+
+            const newBP = {
+                spec: spec,
+                mesh: bpMesh,
+                gridX: gridX,
+                gridZ: gridZ,
+                progress: 0,
+                progressBarDiv: createFloatingProgressBar(gridX, gridZ)
+            };
+
+            GAME_STATE.blueprints.push(newBP);
+
+            // Spawn autonomous mini citizen walker pathing to the construction zone!
+            spawnAutonomousCitizenWorker(newBP);
+
+            // Re-render placements, exit build mode
+            setBuildingPlacementMode(null);
+            updateHUD();
+            updateQuestBox();
+        }
+
+        function createFloatingProgressBar(gridX, gridZ) {
+            // Build absolute positioned glassmorphic indicators floating above the 3D meshes
+            const bar = document.createElement('div');
+            bar.style.position = 'absolute';
+            bar.style.background = 'rgba(0,0,0,0.6)';
+            bar.style.border = '1px solid var(--neon-cyan)';
+            bar.style.width = '55px';
+            bar.style.height = '6px';
+            bar.style.borderRadius = '3px';
+            bar.style.overflow = 'hidden';
+            bar.style.zIndex = '9999';
+            bar.style.pointerEvents = 'none';
+
+            const fill = document.createElement('div');
+            fill.style.width = '0%';
+            fill.style.height = '100%';
+            fill.style.background = 'linear-gradient(90deg, var(--neon-cyan), #00ff7f)';
+            bar.appendChild(fill);
+
+            document.body.appendChild(bar);
+
+            return { barDiv: bar, fillDiv: fill };
+        }
+
+        // Workers represented by tiny vibrant neon low-poly capsule characters
+        function spawnAutonomousCitizenWorker(blueprintObj) {
+            // Worker starts from Town Hall coordinate (0, 0)
+            const capGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.7, 8);
+            const capMat = new THREE.MeshLambertMaterial({ color: 0xff00ff }); // Vibrant magenta
+            const body = new THREE.Mesh(capGeo, capMat);
+            body.position.set(0, 0.35, 0);
+
+            const headGeo = new THREE.SphereGeometry(0.15, 8, 8);
+            const headMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff }); // glowing cyan mask!
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.y = 0.45;
+            body.add(head);
+
+            scene.add(body);
+
+            // Setup worker state data
+            const worker = {
+                mesh: body,
+                targetBP: blueprintObj,
+                posX: 0,
+                posZ: 0,
+                speed: 0.05,
+                state: 'walking_to_job' // walking_to_job, working, returning, wandering
+            };
+
+            GAME_STATE.workers.push(worker);
+        }
+
+        // Realtime animation update of the worker capsules pathing
+        function updateWorkersAndProgress() {
+            const stormyFactor = CURRENT_WEATHER_MODE === 'Badai Petir' ? 0.7 : 1.0;
+
+            GAME_STATE.workers.forEach(w => {
+                if (w.state === 'walking_to_job') {
+                    // Navigate towards blueprint coordinates
+                    const targetX = w.targetBP.gridX * GRID_CELL_SIZE;
+                    const targetZ = w.targetBP.gridZ * GRID_CELL_SIZE;
+                    const dx = targetX - w.mesh.position.x;
+                    const dz = targetZ - w.mesh.position.z;
+                    const dist = Math.sqrt(dx * dx + dz * dz);
+
+                    if (dist > 0.3) {
+                        w.mesh.position.x += (dx / dist) * w.speed;
+                        w.mesh.position.z += (dz / dist) * w.speed;
+                        // add custom bounce walk bobbing
+                        w.mesh.position.y = 0.35 + Math.abs(Math.sin(Date.now() * 0.015)) * 0.12;
+                    } else {
+                        w.state = 'working';
+                        w.mesh.position.y = 0.35;
+                    }
+                } else if (w.state === 'working') {
+                    // Tick construction progress
+                    const bp = w.targetBP;
+                    if (bp && bp.progress < 100) {
+                        bp.progress += 0.45 * stormyFactor; // construct ticking
+                        bp.progressBarDiv.fillDiv.style.width = `${Math.min(100, Math.floor(bp.progress))}%`;
+
+                        // Bounce character dynamically while hammer swinging
+                        w.mesh.position.y = 0.35 + Math.abs(Math.sin(Date.now() * 0.02)) * 0.15;
+
+                        if (bp.progress >= 100) {
+                            finalizeBlueprintToBuilding(bp);
+                            w.state = 'returning';
+                        }
+                    } else {
+                        w.state = 'returning';
+                    }
+                } else if (w.state === 'returning') {
+                    // Walks back to the center Town Hall
+                    const dx = 0 - w.mesh.position.x;
+                    const dz = 0 - w.mesh.position.z;
+                    const dist = Math.sqrt(dx * dx + dz * dz);
+
+                    if (dist > 0.3) {
+                        w.mesh.position.x += (dx / dist) * w.speed;
+                        w.mesh.position.z += (dz / dist) * w.speed;
+                        w.mesh.position.y = 0.35 + Math.abs(Math.sin(Date.now() * 0.015)) * 0.1;
+                    } else {
+                        w.state = 'wandering';
+                    }
+                } else if (w.state === 'wandering') {
+                    // Wander slowly around the town hall
+                    if (Math.random() < 0.02) {
+                        w.wanderTargetX = (Math.random() - 0.5) * 4;
+                        w.wanderTargetZ = (Math.random() - 0.5) * 4;
+                    }
+                    if (w.wanderTargetX !== undefined) {
+                        const dx = w.wanderTargetX - w.mesh.position.x;
+                        const dz = w.wanderTargetZ - w.mesh.position.z;
+                        const dist = Math.sqrt(dx*dx + dz*dz);
+                        if (dist > 0.2) {
+                            w.mesh.position.x += (dx / dist) * 0.015;
+                            w.mesh.position.z += (dz / dist) * 0.015;
+                            w.mesh.position.y = 0.35 + Math.abs(Math.sin(Date.now() * 0.01)) * 0.05;
+                        }
+                    }
+                }
+            });
+        }
+
+        function finalizeBlueprintToBuilding(bp) {
+            AudioHandler.playSFX('complete');
+
+            // Remove yellow blueprint and create actual building
+            scene.remove(bp.mesh);
+            if (bp.progressBarDiv.barDiv.parentNode) {
+                bp.progressBarDiv.barDiv.parentNode.removeChild(bp.progressBarDiv.barDiv);
+            }
+
+            // Remove blueprint from list
+            GAME_STATE.blueprints = GAME_STATE.blueprints.filter(b => b !== bp);
+
+            const solidMesh = createLowPolyBuildingMesh(bp.spec);
+            solidMesh.position.set(bp.gridX * GRID_CELL_SIZE, 0, bp.gridZ * GRID_CELL_SIZE);
+            scene.add(solidMesh);
+
+            GAME_STATE.structures.push({
+                spec: bp.spec,
+                mesh: solidMesh,
+                gridX: bp.gridX,
+                gridZ: bp.gridZ
+            });
+
+            // Award XP to Mayor
+            const xpRewardValue = Math.floor(bp.spec.cost * 0.25) + 20;
+            addXP(xpRewardValue);
+
+            showToast(`🏗️ ${GAME_STATE.lang === 'id' ? bp.spec.idName : bp.spec.enName} Complete!`, '✨');
+            updateQuestBox();
+        }
+
+        // Floating progress tracker 3D to 2D projection
+        function updateFloatingProgressBarsScreenOverlay() {
+            GAME_STATE.blueprints.forEach(bp => {
+                const tempV = new THREE.Vector3(bp.gridX * GRID_CELL_SIZE, 2.2, bp.gridZ * GRID_CELL_SIZE);
+                tempV.project(camera);
+
+                // Convert projection space to full screen coordinate pixels
+                const x = (tempV.x *  .5 + .5) * window.innerWidth;
+                const y = (tempV.y * -.5 + .5) * window.innerHeight;
+
+                const div = bp.progressBarDiv.barDiv;
+                div.style.left = `${x - 27.5}px`;
+                div.style.top = `${y - 3}px`;
+            });
+        }
+
+
+        // --- PROGRESSIVE DAYS & WEATHER CYCLING (PHASE 4) ---
+        let CURRENT_WEATHER_MODE = 'Cerah'; // Cerah, Hujan, Badai Petir
+        let CURRENT_TIME_MODE = 'Siang';    // Siang, Senja, Malam
+        let lastLifecycleTime = Date.now();
+
+        function handleAtmosphericEnvironmentCycles() {
+            const now = Date.now();
+            const elapsed = now - lastLifecycleTime;
+
+            // Cycle lighting timer counters (60s Day, 20s Sunset, 40s Night = 120s total loop)
+            GAME_STATE.timeCounter = (GAME_STATE.timeCounter + 0.016) % 120; // assumed 60fps increments
+
+            let tc = GAME_STATE.timeCounter;
+            let tempTimeText = 'Siang';
+
+            if (tc < 60) {
+                tempTimeText = 'Siang';
+                // Transitions daytime sky blue
+                scene.background.setHex(0x0a101f);
+                scene.fog.color.setHex(0x0a101f);
+                ambientLight.color.setHex(0xdbe9fe);
+                ambientLight.intensity = 0.85;
+                dirLight.color.setHex(0xfffdf0);
+                dirLight.intensity = 1.25;
+            } else if (tc < 80) {
+                tempTimeText = 'Senja';
+                // Transition gradient sunset purple magenta
+                scene.background.setHex(0x270f2f);
+                scene.fog.color.setHex(0x270f2f);
+                ambientLight.color.setHex(0xbc3a80);
+                ambientLight.intensity = 0.7;
+                dirLight.color.setHex(0xffaa44);
+                dirLight.intensity = 0.9;
+            } else {
+                tempTimeText = 'Malam';
+                // Night time - Deep Space slate blue-black
+                scene.background.setHex(0x02020a);
+                scene.fog.color.setHex(0x02020a);
+                ambientLight.color.setHex(0x1e1b4b);
+                ambientLight.intensity = 0.3;
+                dirLight.intensity = 0.0; // sun is down
+            }
+
+            if (tempTimeText !== GAME_STATE.timeOfDay) {
+                GAME_STATE.timeOfDay = tempTimeText;
+                
+                // Toggle structure night emissive glows
+                toggleStructureLighting();
+                updateHUD();
+            }
+
+            // Periodic Climate weather shuffle (every 35s random climate event)
+            if (Math.random() < 0.0003) {
+                const modes = ['Cerah', 'Hujan', 'Badai Petir'];
+                const selected = modes[Math.floor(Math.random() * modes.length)];
+                if (selected !== CURRENT_WEATHER_MODE) {
+                    CURRENT_WEATHER_MODE = selected;
+                    GAME_STATE.weather = selected;
+                    showToast(`⛈️ Weather change: ${selected}`);
+                    updateHUD();
+                }
+            }
+
+            // Rain points animation renderer
+            const positions = rainGeometry.attributes.position.array;
+            const pointsCount = positions.length;
+
+            if (CURRENT_WEATHER_MODE === 'Hujan' || CURRENT_WEATHER_MODE === 'Badai Petir') {
+                rainParticles.material.opacity = 0.65;
+                for (let i = 1; i < pointsCount; i += 3) {
+                    positions[i] -= 0.55; // vertical rainfall speed
+                    if (positions[i] < 0) {
+                        positions[i] = Math.random() * 20 + 10;
+                    }
+                }
+                rainGeometry.attributes.position.needsUpdate = true;
+
+                // Storm lightning triggers
+                if (CURRENT_WEATHER_MODE === 'Badai Petir' && Math.random() < 0.015) {
+                    ambientLight.intensity = 2.0; // flash lightning
+                    AudioHandler.playSFX('thunder');
+                    setTimeout(() => {
+                        ambientLight.intensity = (GAME_STATE.timeOfDay === 'Malam' ? 0.3 : 0.85);
+                    }, 120);
+                }
+            } else {
+                rainParticles.material.opacity = Math.max(0, rainParticles.material.opacity - 0.05);
+            }
+        }
+
+        // Night emissive materials activator
+        function toggleStructureLighting() {
+            GAME_STATE.structures.forEach(s => {
+                s.mesh.children.forEach(c => {
+                    if (c.material) {
+                        if (GAME_STATE.timeOfDay === 'Malam') {
+                            c.material.emissive = new THREE.Color(s.spec.color);
+                            c.material.emissiveIntensity = 0.45;
+                        } else {
+                            if (c.material.emissive) c.material.emissiveIntensity = 0.0;
+                        }
+                    }
+                });
+            });
+        }
+
+        // Main execution render draw loops
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Rotate ring and rotate active winds/crystals props
+            if (GAME_STATE.planetaryRing) {
+                GAME_STATE.planetaryRing.rotation.z += 0.0015;
+            }
+
+            // Spinner windmill rotation logic
+            GAME_STATE.structures.forEach(s => {
+                if (s.mesh.userData && s.mesh.userData.spinner) {
+                    s.mesh.userData.spinner.rotation.z += 0.12;
+                }
+                if (s.mesh.userData && s.mesh.userData.crystal) {
+                    s.mesh.userData.crystal.rotation.y += 0.03;
+                    s.mesh.userData.crystal.position.y = 0.5 + Math.sin(Date.now() * 0.003) * 0.08;
+                }
+                if (s.mesh.userData && s.mesh.userData.prism) {
+                    s.mesh.userData.prism.rotation.y += 0.02;
+                    s.mesh.userData.prism.position.y = (s.spec.size - 0.2) + Math.sin(Date.now() * 0.002) * 0.12;
+                }
+            });
+
+            // Drifting bottom background clouds
+            cloudParticles.forEach(c => {
+                c.position.x += 0.015;
+                if (c.position.x > 35) {
+                    c.position.x = -35;
+                }
+            });
+
+            // Progress workers walking state pathings
+            updateWorkersAndProgress();
+
+            // Projection mappings
+            updateFloatingProgressBarsScreenOverlay();
+
+            // Weather lighting day loops
+            handleAtmosphericEnvironmentCycles();
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            if (camera && renderer) {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        }
+    </script>
+</body>
+</html>
